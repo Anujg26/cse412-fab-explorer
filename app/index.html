@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fab Explorer</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e1e4e8;
+    --text: #1f2328;
+    --muted: #656d76;
+    --accent: #2f6feb;
+    --accent-soft: #e8f0fe;
+    --danger: #cf222e;
+    --ok: #1a7f37;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px 0;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 12px; color: var(--muted); }
+  nav button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px 14px;
+    font-size: 14px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+  section { display: none; }
+  section.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .hint { color: var(--muted); margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  input, select {
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+  }
+  input[type=number] { width: 90px; }
+  button.btn {
+    font: inherit;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button.btn.secondary { background: #fff; color: var(--text); border-color: var(--border); }
+  button.small { padding: 3px 10px; font-size: 12px; }
+  button.danger { color: var(--danger); }
+  .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { background: #f6f8fa; position: sticky; top: 0; font-weight: 600; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: #f6f8fa; }
+  tr.selected td { background: var(--accent-soft); }
+  .msg { margin: 12px 0 0; padding: 8px 12px; border-radius: 6px; display: none; }
+  .msg.ok { display: block; background: #dafbe1; color: var(--ok); }
+  .msg.err { display: block; background: #ffebe9; color: var(--danger); }
+  .count { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .empty { color: var(--muted); padding: 12px 0; }
+  pre {
+    margin: 0;
+    padding: 10px 12px;
+    background: #f6f8fa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fab Explorer</h1>
+  <p>Semiconductor fab simulation data &middot; CSE 412 &middot; ACIMS Two-Stage Dataset</p>
+  <nav>
+    <button data-tab="experiments" class="active">Experiments</button>
+    <button data-tab="analysis">Analysis</button>
+    <button data-tab="trace">Wafer Trace</button>
+    <button data-tab="browse">Browse Data</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ===================== EXPERIMENTS ===================== -->
+  <section id="experiments" class="active">
+    <div class="card">
+      <h2 id="form-title">Add an experiment</h2>
+      <p class="hint" id="form-hint">The experiment code is built from the counts: Pa-Pb-Tw-Rows.</p>
+      <div class="row">
+        <label>Pa wafers <input type="number" id="f-pa" min="0" value="3"></label>
+        <label>Pb wafers <input type="number" id="f-pb" min="0" value="6"></label>
+        <label>Tw wafers <input type="number" id="f-tw" min="0" value="3"></label>
+        <label>Rows <input type="number" id="f-rows" min="1" value="400"></label>
+        <button class="btn" id="f-save">Add experiment</button>
+        <button class="btn secondary" id="f-cancel" style="display:none">Cancel</button>
+      </div>
+      <div class="msg" id="exp-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Experiments</h2>
+      <p class="hint">Click a row to see which components and files belong to it.</p>
+      <div id="exp-table"></div>
+    </div>
+
+    <div class="card" id="files-card" style="display:none">
+      <h2 id="files-title"></h2>
+      <div id="files-table"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ANALYSIS ===================== -->
+  <section id="analysis">
+    <div class="card">
+      <h2>Ask in your own words</h2>
+      <p class="hint">Type a question. A local LLM (Ollama) writes the SQL query, then the app runs it (read-only).</p>
+      <div class="row">
+        <input id="ask-input" style="flex:1; min-width:300px"
+               placeholder="e.g. Which machine spent the most time loading in experiment 6-9-3-701?">
+        <button class="btn" id="ask-run">Ask</button>
+      </div>
+      <div id="ask-sql-box" style="display:none">
+        <p class="hint" style="margin:12px 0 4px">Generated SQL <span id="ask-attempts"></span></p>
+        <pre id="ask-sql"></pre>
+      </div>
+      <div class="msg" id="ask-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Preset questions</h2>
+      <p class="hint">Or pick one of the analysis questions from the project proposal.</p>
+      <div class="row">
+        <label>Question
+          <select id="q-select" style="min-width:420px"></select>
+        </label>
+        <label id="q-exp-label" style="display:none">Experiment
+          <select id="q-exp" class="exp-select"></select>
+        </label>
+        <button class="btn" id="q-run">Run</button>
+      </div>
+      <p class="hint" id="q-desc" style="margin-top:12px"></p>
+      <div class="msg" id="q-msg"></div>
+    </div>
+    <div class="card">
+      <div id="q-table"><p class="empty">Results will appear here.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== WAFER TRACE ===================== -->
+  <section id="trace">
+    <div class="card">
+      <h2>Trace a wafer</h2>
+      <p class="hint">Follow one wafer through every machine and coordinator it passed, in time order.</p>
+      <div class="row">
+        <label>Experiment <select id="t-exp" class="exp-select"></select></label>
+        <label>Wafer <select id="t-wafer"></select></label>
+        <button class="btn" id="t-run">Trace</button>
+      </div>
+      <div class="msg" id="t-msg"></div>
+    </div>
+    <div class="card">
+      <div id="t-table"><p class="empty">Pick a wafer and press Trace.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== BROWSE ===================== -->
+  <section id="browse">
+    <div class="card">
+      <h2>Tables</h2>
+      <p class="hint">Click a table to view its rows.</p>
+      <div id="b-counts"></div>
+    </div>
+    <div class="card" id="b-card" style="display:none">
+      <div class="row" style="margin-bottom:12px">
+        <h2 id="b-title" style="margin:0; flex:1"></h2>
+        <label>Rows to show
+          <select id="b-limit">
+            <option>50</option><option selected>100</option><option>500</option><option>1000</option>
+          </select>
+        </label>
+      </div>
+      <div id="b-table"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// opened straight from the file (file:// or a preview)? the page has to come from the server
+if (!location.protocol.startsWith("http")) {
+  fetch("http://localhost:8000/", { mode: "no-cors" })
+    .then(() => { location.href = "http://localhost:8000"; })
+    .catch(() => {
+      document.querySelector("main").innerHTML =
+        '<div class="card"><h2>Start the server first</h2>' +
+        '<p class="hint">In Terminal, run <code>cd ~/Desktop/CSE412/app</code> then ' +
+        '<code>python3 server.py</code>, and open <a href="http://localhost:8000">http://localhost:8000</a>.</p></div>';
+    });
+  throw new Error("waiting for server");  // stop the rest of the script
+}
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+
+// call the server: runs one named query and returns {columns, rows}
+async function api(query, params = {}) {
+  const res = await fetch("/api/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, params })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+// build an HTML table from a query result
+function renderTable(container, data, opts = {}) {
+  if (!data.rows.length) {
+    container.innerHTML = '<p class="empty">No rows.</p>';
+    return;
+  }
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  data.columns.forEach(c => { const th = document.createElement("th"); th.textContent = c; head.appendChild(th); });
+  if (opts.actions) head.appendChild(document.createElement("th"));
+  const body = table.createTBody();
+  data.rows.forEach((r, i) => {
+    const tr = body.insertRow();
+    r.forEach(v => { tr.insertCell().textContent = v === "" ? "—" : v; });
+    if (opts.onClick) { tr.className = "clickable"; tr.onclick = () => opts.onClick(r, tr); }
+    if (opts.actions) opts.actions(tr.insertCell(), r);
+  });
+  const wrap = document.createElement("div");
+  wrap.className = "table-wrap";
+  wrap.appendChild(table);
+  container.innerHTML = "";
+  container.appendChild(wrap);
+  const count = document.createElement("p");
+  count.className = "count";
+  count.textContent = data.rows.length + (data.rows.length === 1 ? " row" : " rows");
+  container.appendChild(count);
+}
+
+function showMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === btn.dataset.tab));
+    if (btn.dataset.tab === "browse") loadCounts();
+  };
+});
+
+// ---------- experiments ----------
+let editing = null;  // experiment code being edited, or null when adding
+
+async function loadExperiments() {
+  const data = await api("experiments");
+  renderTable($("exp-table"), data, {
+    onClick: (r, tr) => showFiles(r[0], tr),
+    actions: (cell, r) => {
+      const edit = document.createElement("button");
+      edit.className = "btn secondary small";
+      edit.textContent = "Edit";
+      edit.onclick = e => { e.stopPropagation(); startEdit(r); };
+      const del = document.createElement("button");
+      del.className = "btn secondary small danger";
+      del.textContent = "Delete";
+      del.style.marginLeft = "6px";
+      del.onclick = e => { e.stopPropagation(); deleteExperiment(r[0]); };
+      cell.append(edit, del);
+    }
+  });
+  // keep the experiment dropdowns on the other pages in sync
+  document.querySelectorAll(".exp-select").forEach(sel => {
+    const keep = sel.value;
+    sel.innerHTML = data.rows.map(r => `<option>${r[0]}</option>`).join("");
+    if (keep) sel.value = keep;
+  });
+}
+
+async function showFiles(code, tr) {
+  document.querySelectorAll("#exp-table tr").forEach(t => t.classList.remove("selected"));
+  tr.classList.add("selected");
+  $("files-card").style.display = "block";
+  $("files-title").textContent = "Files and components in " + code;
+  renderTable($("files-table"), await api("experiment_files", { exp: code }));
+}
+
+function formValues() {
+  return { pa: $("f-pa").value, pb: $("f-pb").value, tw: $("f-tw").value, rows: $("f-rows").value };
+}
+
+function startEdit(r) {
+  editing = r[0];
+  [$("f-pa").value, $("f-pb").value, $("f-tw").value, $("f-rows").value] = r.slice(1, 5);
+  $("form-title").textContent = "Edit experiment " + editing;
+  $("form-hint").textContent = "Change the counts and press Save. The experiment code stays the same.";
+  $("f-save").textContent = "Save changes";
+  $("f-cancel").style.display = "inline-block";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetForm() {
+  editing = null;
+  $("form-title").textContent = "Add an experiment";
+  $("form-hint").textContent = "The experiment code is built from the counts: Pa-Pb-Tw-Rows.";
+  $("f-save").textContent = "Add experiment";
+  $("f-cancel").style.display = "none";
+}
+
+$("f-cancel").onclick = resetForm;
+
+$("f-save").onclick = async () => {
+  try {
+    let data;
+    if (editing) {
+      data = await api("update_experiment", { exp: editing, ...formValues() });
+      showMsg($("exp-msg"), `Updated ${data.rows[0][0]}: Pa ${data.rows[0][1]}, Pb ${data.rows[0][2]}, Tw ${data.rows[0][3]}, rows ${data.rows[0][4]}.`, true);
+    } else {
+      data = await api("add_experiment", formValues());
+      showMsg($("exp-msg"), `Added experiment ${data.rows[0][0]}.`, true);
+    }
+    resetForm();
+    loadExperiments();
+  } catch (err) {
+    showMsg($("exp-msg"), err.message, false);
+  }
+};
+
+async function deleteExperiment(code) {
+  if (!confirm(`Delete experiment ${code}?\n\nThis also deletes all of its component runs, observations, port values, files and wafers.`)) return;
+  try {
+    await api("delete_experiment", { exp: code });
+    showMsg($("exp-msg"), `Deleted experiment ${code} and all of its data.`, true);
+    $("files-card").style.display = "none";
+    if (editing === code) resetForm();
+    loadExperiments();
+  } catch (err) {
+    showMsg($("exp-msg"), err.message, false);
+  }
+}
+
+// ---------- analysis ----------
+const QUESTIONS = [
+  { id: "q_load_vs_processing", text: "Which machine spends the largest share of its cycle loading vs. processing?",
+    desc: "Adds up the time each machine spends in each phase across all experiments, then ranks machines by loading time divided by processing time." },
+  { id: "q_machine_e_top_tw", text: "Machine E turnaround in the six experiments with the most Tw wafers",
+    desc: "Ranks experiments by Tw wafer count (ties kept) and shows machine E's final average turnaround time (minutes) in stage 1 and stage 2." },
+  { id: "q_coab_vs_coe", text: "Compare throughput of coordinator CoAB vs. CoE", needsExp: true, defaultExp: "6-9-3-701",
+    desc: "Final throughput of each processing step handled by CoAB (Diffusion) and CoE (Lithography) in the chosen experiment." },
+  { id: "q_turnaround_vs_pb", text: "How does factory turnaround change as Pb wafers increase?",
+    desc: "Groups experiments by their number of Pb wafers and shows the whole factory's average turnaround time (minutes)." },
+  { id: "q_litho_stage2_vs_stage1", text: "Stage 2 vs. stage 1 Lithography turnaround",
+    desc: "Compares machine E's turnaround in stage 2 with stage 1 for every experiment." },
+  { id: "q_throughput_machine_a", text: "Throughput over time for machine A", needsExp: true, defaultExp: "6-9-3-701",
+    desc: "Every point in simulated time where machine A's throughput changed, for each stage." },
+  { id: "q_missing_files", text: "Which experiments are missing a component file?",
+    desc: "Data-quality check: components that every other experiment has, but these experiments do not." }
+];
+
+$("q-select").innerHTML = QUESTIONS.map(q => `<option value="${q.id}">${q.text}</option>`).join("");
+
+function updateQuestion() {
+  const q = QUESTIONS.find(q => q.id === $("q-select").value);
+  $("q-desc").textContent = q.desc;
+  $("q-exp-label").style.display = q.needsExp ? "flex" : "none";
+  if (q.needsExp && q.defaultExp) $("q-exp").value = q.defaultExp;
+}
+$("q-select").onchange = updateQuestion;
+
+$("q-run").onclick = async () => {
+  const q = QUESTIONS.find(q => q.id === $("q-select").value);
+  $("q-msg").className = "msg";
+  $("q-table").innerHTML = '<p class="empty">Running…</p>';
+  try {
+    renderTable($("q-table"), await api(q.id, q.needsExp ? { exp: $("q-exp").value } : {}));
+  } catch (err) {
+    $("q-table").innerHTML = "";
+    showMsg($("q-msg"), err.message, false);
+  }
+};
+
+// ---------- ask in your own words (LLM) ----------
+async function askQuestion() {
+  const question = $("ask-input").value.trim();
+  if (!question) return;
+  $("ask-msg").className = "msg";
+  $("ask-sql-box").style.display = "none";
+  $("ask-run").disabled = true;
+  $("q-table").innerHTML = '<p class="empty">Thinking… the LLM is writing a query (this can take a few seconds).</p>';
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    const data = await res.json();
+    if (data.sql) {
+      $("ask-sql").textContent = data.sql;
+      $("ask-attempts").textContent = data.attempts === 2 ? "(fixed after one retry)" : "";
+      $("ask-sql-box").style.display = "block";
+    }
+    if (data.error) throw new Error(data.error);
+    renderTable($("q-table"), data);
+  } catch (err) {
+    $("q-table").innerHTML = "";
+    showMsg($("ask-msg"), err.message, false);
+  } finally {
+    $("ask-run").disabled = false;
+  }
+}
+$("ask-run").onclick = askQuestion;
+$("ask-input").onkeydown = e => { if (e.key === "Enter") askQuestion(); };
+
+// ---------- wafer trace ----------
+async function loadWafers() {
+  const data = await api("wafers", { exp: $("t-exp").value });
+  $("t-wafer").innerHTML = data.rows.map(r => `<option>${r[0]}</option>`).join("") || "<option value=''>no wafers</option>";
+}
+$("t-exp").onchange = loadWafers;
+
+$("t-run").onclick = async () => {
+  $("t-msg").className = "msg";
+  try {
+    renderTable($("t-table"), await api("trace_wafer", { exp: $("t-exp").value, wafer: $("t-wafer").value }));
+  } catch (err) {
+    showMsg($("t-msg"), err.message, false);
+  }
+};
+
+// ---------- browse ----------
+let currentTable = null;
+
+async function loadCounts() {
+  renderTable($("b-counts"), await api("table_counts"), { onClick: r => browse(r[0]) });
+}
+
+async function browse(table) {
+  currentTable = table;
+  $("b-card").style.display = "block";
+  $("b-title").textContent = table;
+  renderTable($("b-table"), await api("browse_table", { table, limit: $("b-limit").value }));
+}
+$("b-limit").onchange = () => currentTable && browse(currentTable);
+
+// ---------- start ----------
+(async () => {
+  await loadExperiments();
+  $("t-exp").value = "6-9-3-701";
+  updateQuestion();
+  loadWafers();
+})();
+</script>
+</body>
+</html>
